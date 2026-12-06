@@ -26,14 +26,25 @@ jobs:
         id: risk
         run: |
           python ml/predict_risk.py > risk_comment.md
+          # Hidden marker so we can find + update this same comment on re-run
+          echo "<!-- risk-report -->" | cat - risk_comment.md > temp.md && mv temp.md risk_comment.md
           LEVEL=$(grep -o "Risk: [A-Z]*" risk_comment.md | awk '{print $2}')
           echo "level=$LEVEL" >> $GITHUB_OUTPUT
           cat risk_comment.md
+      - name: Find existing risk comment
+        id: find
+        uses: peter-evans/find-comment@v3
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          comment-author: 'github-actions[bot]'
+          body-includes: '<!-- risk-report -->'
       - name: Comment risk
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh pr comment ${{ github.event.pull_request.number }} --body-file risk_comment.md || true
+        uses: peter-evans/create-or-update-comment@v4
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          comment-id: ${{ steps.find.outputs.comment-id }}
+          edit-mode: replace
+          body-file: risk_comment.md
 
   test:
     needs: risk
