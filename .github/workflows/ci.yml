@@ -73,7 +73,7 @@ jobs:
           python-version: "3.11"
       - name: Install deps
         run: pip install -r requirements.txt
-            - name: Run perf measurement
+      - name: Run perf measurement
         run: python perf/measure.py
         env:
           PERF_SLOW: "1"
