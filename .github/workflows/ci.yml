@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  risk:
+    runs-on: ubuntu-latest
+    outputs:
+      level: ${{ steps.risk.outputs.level }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Predict risk
+        id: risk
+        run: |
+          python ml/predict_risk.py > risk_comment.md
+          LEVEL=$(grep -o "Risk: [A-Z]*" risk_comment.md | awk '{print $2}')
+          echo "level=$LEVEL" >> $GITHUB_OUTPUT
+          cat risk_comment.md
+      - name: Comment risk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment ${{ github.event.pull_request.number }} --body-file risk_comment.md || true
+
+  test:
+    needs: risk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Run tests
+        run: |
+          if [ "${{ needs.risk.outputs.level }}" = "HIGH" ]; then
+            python -m pytest tests -v
+          else
+            python -m pytest tests -m core -v
+          fi
+
+  perf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Perf gate
+        run: python perf/perf_gate.py
