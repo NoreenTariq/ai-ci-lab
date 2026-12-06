@@ -1,5 +1,5 @@
 import subprocess, sys
-
+FEATURES = ["files_changed", "lines_changed", "deps_updated", "test_duration_trend", "author_recent_commits"]
 # Get changed files in this PR vs main
 try:
     diff = subprocess.check_output(["git", "diff", "--name-only", "origin/main...HEAD"], text=True)
